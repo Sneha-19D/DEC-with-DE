@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DEC + Liquid Desiccant Target-Driven Sizing Calculator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .bg-grid-paper {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(to right, rgba(226, 232, 240, 0.55) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(226, 232, 240, 0.55) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .sidebar-input {
+      background-color: #f8fafc;
+      color: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 600;
+      width: 100%;
+      transition: all 0.15s ease;
+    }
+    .sidebar-input:focus {
+      outline: none;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+    .dark-scroll::-webkit-scrollbar { width: 6px; }
+    .dark-scroll::-webkit-scrollbar-track { background: #0f172a; }
+    .dark-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    .light-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .light-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+    .light-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Main App Wrapper -->
+  <div class="w-full max-w-[1680px] mx-auto px-3 sm:px-4 py-3 flex flex-col gap-3">
+
+    <!-- Header Title Bar -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">DEC + Liquid Desiccant (65% KCOOH) — Target-Driven Sizing Calculator</h1>
+        <p class="text-[11px] text-slate-500">Enter Target Room T, RH &amp; Cooling (TR) to auto-solve required Airflow (CMH) &amp; Dehumidifier Split (f<sub>dehum</sub>)</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="status-feasibility" class="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+          Target Achievable
+        </span>
+      </div>
+    </div>
+
+    <!-- Top KPI Bar -->
+    <header class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-3.5 py-2.5 flex flex-col justify-between">
+        <span class="text-[10px] font-bold tracking-wider text-slate-500 uppercase">Target Cooling</span>
+        <div class="flex items-baseline gap-1 mt-0.5">
+          <span id="kpi-cool-kw" class="text-xl sm:text-2xl font-extrabold text-sky-700 font-mono-num">5.28</span>
+          <span class="text-xs font-bold text-sky-600">kW</span>
+        </div>
+        <div class="text-[10px] text-slate-500 font-medium flex items-center justify-between mt-0.5">
+          <span id="kpi-cool-tr">1.50 TR</span>
+          <span id="kpi-cool-sl" class="truncate ml-1">S:0.0 L:0.0</span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-3.5 py-2.5 flex flex-col justify-between">
+        <span class="text-[10px] font-bold tracking-wider text-slate-500 uppercase">Req. Airflow &amp; Split</span>
+        <div class="flex items-baseline gap-1 mt-0.5">
+          <span id="kpi-airflow-cmh" class="text-xl sm:text-2xl font-extrabold text-violet-700 font-mono-num">0</span>
+          <span class="text-xs font-bold text-violet-600">CMH</span>
+        </div>
+        <div class="text-[10px] text-slate-500 font-medium mt-0.5 truncate" id="kpi-split-sub">
+          Dehum: 0% | Byp: 0%
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-3.5 py-2.5 flex flex-col justify-between">
+        <span class="text-[10px] font-bold tracking-wider text-slate-500 uppercase">Evaporator Load</span>
+        <div class="flex items-baseline gap-1 mt-0.5">
+          <span id="kpi-evap-kw" class="text-xl sm:text-2xl font-extrabold text-blue-700 font-mono-num">0.00</span>
+          <span class="text-xs font-bold text-blue-600">kW</span>
+        </div>
+        <div class="text-[10px] text-slate-500 font-medium mt-0.5 truncate" id="kpi-evap-sub">
+          Abs: 0.0 kW | Mix: 0.0°C
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-3.5 py-2.5 flex flex-col justify-between">
+        <span class="text-[10px] font-bold tracking-wider text-slate-500 uppercase">Regenerator Load</span>
+        <div class="flex items-baseline gap-1 mt-0.5">
+          <span id="kpi-regen-kw" class="text-xl sm:text-2xl font-extrabold text-orange-600 font-mono-num">0.00</span>
+          <span class="text-xs font-bold text-orange-500">kW</span>
+        </div>
+        <div class="text-[10px] text-slate-500 font-medium mt-0.5 truncate" id="kpi-regen-sub">
+          Heat 0.0 + Des 0.0 kW
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-3.5 py-2.5 flex flex-col justify-between">
+        <span class="text-[10px] font-bold tracking-wider text-slate-500 uppercase">Total Elec. Power</span>
+        <div class="flex items-baseline gap-1 mt-0.5">
+          <span id="kpi-elec-kw" class="text-xl sm:text-2xl font-extrabold text-amber-600 font-mono-num">0.00</span>
+          <span class="text-xs font-bold text-amber-500">kW<sub>e</sub></span>
+        </div>
+        <div class="text-[10px] text-slate-500 font-medium mt-0.5 truncate font-mono-num" id="kpi-elec-sub">
+          C:0.0 F:0.0 P:0.0 H:0.0
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-3.5 py-2.5 flex flex-col justify-between">
+        <span class="text-[10px] font-bold tracking-wider text-slate-500 uppercase">Overall System COP</span>
+        <div class="flex items-baseline gap-1 mt-0.5">
+          <span id="kpi-cop-sys" class="text-xl sm:text-2xl font-extrabold text-slate-900 font-mono-num">0.00</span>
+        </div>
+        <div class="mt-0.5 flex items-center gap-1">
+          <span id="kpi-mode-badge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 truncate">
+            Cond → Regen
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="flex flex-col lg:flex-row gap-3 items-stretch">
+
+      <!-- Left Dark Navy Sidebar -->
+      <aside class="w-full lg:w-[310px] flex-shrink-0 bg-[#0f172a] text-slate-100 rounded-2xl shadow-lg border border-slate-800 p-4 flex flex-col gap-3 dark-scroll">
+        <div class="flex items-center justify-between border-b border-slate-700/80 pb-2.5">
+          <div>
+            <h2 class="text-sm font-bold text-white tracking-tight">Input Parameters</h2>
+            <p class="text-[10px] text-slate-400">DEC → Split → Dehum → Mix → Room</p>
+          </div>
+          <button id="btn-reset" type="button" class="text-[10px] font-semibold px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition cursor-pointer">
+            Reset
+          </button>
+        </div>
+
+        <!-- Section 1: Target Room Requirements -->
+        <div class="space-y-2">
+          <h3 class="text-[10px] font-bold tracking-wider text-emerald-400 uppercase">Target Room Requirements</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="inp-target-tr" class="block text-[10px] font-medium text-emerald-300 mb-0.5">Target Cooling (TR)</label>
+              <input id="inp-target-tr" type="number" step="0.1" min="0.2" max="50" value="1.5" class="sidebar-input border-emerald-500/60" />
+            </div>
+            <div>
+              <label for="inp-target-t" class="block text-[10px] font-medium text-emerald-300 mb-0.5">Target Room T (°C)</label>
+              <input id="inp-target-t" type="number" step="0.5" min="16" max="35" value="26.0" class="sidebar-input border-emerald-500/60" />
+            </div>
+            <div>
+              <label for="inp-target-rh" class="block text-[10px] font-medium text-emerald-300 mb-0.5">Target Room RH (%)</label>
+              <input id="inp-target-rh" type="number" step="1" min="20" max="85" value="60.0" class="sidebar-input border-emerald-500/60" />
+            </div>
+            <div class="bg-slate-800/80 border border-slate-700 rounded-md px-2 py-1 flex flex-col justify-center">
+              <span class="text-[9px] text-slate-400">Target w<sub>room</sub> / h<sub>room</sub></span>
+              <span id="lbl-target-wh" class="text-[10px] font-mono-num font-bold text-emerald-300">-- g/kg | --</span>
+            </div>
+          </div>
+        </div>
+
+        <hr class="border-slate-800" />
+
+        <!-- Section 2: Ambient Air & DEC -->
+        <div class="space-y-2">
+          <h3 class="text-[10px] font-bold tracking-wider text-sky-400 uppercase">Ambient Inlet &amp; DEC</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="inp-tamb" class="block text-[10px] font-medium text-slate-300 mb-0.5">Ambient Temp (°C)</label>
+              <input id="inp-tamb" type="number" step="0.5" min="15" max="55" value="40.0" class="sidebar-input" />
+            </div>
+            <div>
+              <label for="inp-rhamb" class="block text-[10px] font-medium text-slate-300 mb-0.5">Ambient RH (%)</label>
+              <input id="inp-rhamb" type="number" step="1" min="5" max="95" value="40.0" class="sidebar-input" />
+            </div>
+            <div>
+              <label for="inp-rho-air" class="block text-[10px] font-medium text-slate-300 mb-0.5">Air Density (kg/m³)</label>
+              <input id="inp-rho-air" type="number" step="0.005" min="0.8" max="1.4" value="1.094" class="sidebar-input" />
+            </div>
+            <div>
+              <label for="inp-eps-dec" class="block text-[10px] font-medium text-cyan-300 mb-0.5">DEC Eff. (ε<sub>DEC</sub>)</label>
+              <input id="inp-eps-dec" type="number" step="0.01" min="0.10" max="0.98" value="0.85" class="sidebar-input" />
+            </div>
+          </div>
+          <div class="flex justify-between text-[9px] text-slate-400 font-mono-num">
+            <span>T<sub>wb,amb</sub>: <b id="lbl-twb" class="text-cyan-300">-- °C</b></span>
+            <span>DEC Out: <b id="lbl-dec-out" class="text-sky-300">--°C / --%</b></span>
+          </div>
+        </div>
+
+        <hr class="border-slate-800" />
+
+        <!-- Section 3: Liquid Desiccant & Absorber (KCOOH) -->
+        <div class="space-y-2">
+          <h3 class="text-[10px] font-bold tracking-wider text-teal-400 uppercase">Liquid Desiccant &amp; Absorber</h3>
+          <div class="bg-slate-800/80 border border-teal-500/30 rounded-lg px-2.5 py-1.5 text-[10px] font-mono-num text-teal-300 flex flex-col gap-0.5">
+            <div class="flex justify-between">
+              <span class="text-slate-400 font-sans">Fixed Solution:</span>
+              <span class="font-bold">65.0% KCOOH @ 18.0°C</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400 font-sans">Fixed Props:</span>
+              <span>c<sub>p,s</sub>: 2.45 | w<sub>eq</sub>: 0.00479</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="inp-lg" class="block text-[10px] font-medium text-slate-300 mb-0.5">L/G Ratio</label>
+              <input id="inp-lg" type="number" step="0.1" min="0.5" max="8.0" value="2.0" class="sidebar-input" />
+            </div>
+            <div>
+              <label for="inp-rho-s" class="block text-[10px] font-medium text-slate-300 mb-0.5">Des. Density (kg/m³)</label>
+              <input id="inp-rho-s" type="number" step="10" min="900" max="1700" value="1200" class="sidebar-input" />
+            </div>
+            <div>
+              <label for="inp-epsm-abs" class="block text-[10px] font-medium text-sky-300 mb-0.5">Hum. Eff. ε<sub>m</sub></label>
+              <input id="inp-epsm-abs" type="number" step="0.02" min="0.10" max="0.95" value="0.65" class="sidebar-input" />
+            </div>
+            <div>
+              <label for="inp-epsh-abs" class="block text-[10px] font-medium text-sky-300 mb-0.5">Enth. Eff. ε<sub>h</sub></label>
+              <input id="inp-epsh-abs" type="number" step="0.02" min="0.10" max="0.95" value="0.50" class="sidebar-input" />
+            </div>
+          </div>
+        </div>
+
+        <hr class="border-slate-800" />
+
+        <!-- Section 4: Regenerator, SSHE & VCRS -->
+        <div class="space-y-2">
+          <h3 class="text-[10px] font-bold tracking-wider text-amber-400 uppercase">Regenerator, SSHE &amp; VCRS</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="inp-slip" class="block text-[10px] font-medium text-slate-300 mb-0.5">Slipstream (%)</label>
+              <input id="inp-slip" type="number" step="1" min="10" max="100" value="50.0" class="sidebar-input" />
+            </div>
+            <div>
+              <label for="inp-tregen" class="block text-[10px] font-medium text-slate-300 mb-0.5">Regen Inlet (°C)</label>
+              <input id="inp-tregen" type="number" step="1" min="45" max="85" value="65.0" class="sidebar-input" />
+            </div>
+            <div>
+              <label for="inp-weq-65" class="block text-[10px] font-medium text-slate-300 mb-0.5">w<sub>eq,65</sub> (kg/kg)</label>
+              <input id="inp-weq-65" type="number" step="0.001" min="0.01" max="0.15" value="0.0468" class="sidebar-input" />
+            </div>
+            <div>
+              <label for="inp-epsm-reg" class="block text-[10px] font-medium text-slate-300 mb-0.5">Regen Eff. ε<sub>m,reg</sub></label>
+              <input id="inp-epsm-reg" type="number" step="0.02" min="0.10" max="0.95" value="0.65" class="sidebar-input" />
+            </div>
+            <div>
+              <label for="inp-eps-sshe" class="block text-[10px] font-medium text-slate-300 mb-0.5">SSHE Eff. ε<sub>SSHE</sub></label>
+              <input id="inp-eps-sshe" type="number" step="0.02" min="0.0" max="0.95" value="0.80" class="sidebar-input" />
+            </div>
+            <div>
+              <label for="inp-cop-vcrs" class="block text-[10px] font-medium text-emerald-300 mb-0.5">VCRS COP</label>
+              <input id="inp-cop-vcrs" type="number" step="0.1" min="1.0" max="6.0" value="3.00" class="sidebar-input" />
+            </div>
+          </div>
+
+          <div class="mt-2 bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-2 flex items-center justify-between">
+            <div>
+              <div class="text-[11px] font-bold text-white">VCRS Condenser → Regen</div>
+              <div id="lbl-toggle-status" class="text-[9.5px] text-emerald-400 font-medium">ON: Condenser heats regenerator</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="chk-cond-regen" type="checkbox" class="sr-only peer" checked />
+              <div class="w-10 h-5 bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Solved Sizing Summary Box -->
+        <div class="mt-auto bg-[#1e293b] border border-slate-700/80 rounded-xl p-3 space-y-1.5 text-[10.5px]">
+          <div class="text-[10px] font-bold text-violet-300 uppercase tracking-wider border-b border-slate-700 pb-1">Auto-Solved System Sizing</div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Required Airflow (V<sub>tot</sub>):</span>
+            <span id="sb-req-cmh" class="font-mono-num font-bold text-white">-- CMH</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Dehum Split (f<sub>dehum</sub>):</span>
+            <span id="sb-req-split" class="font-mono-num font-bold text-violet-300">-- %</span>
+          </div>
+          <div class="flex justify-between border-t border-slate-700 pt-1">
+            <span class="text-slate-400">Actual Mixed Supply:</span>
+            <span id="sb-mix-trh" class="font-mono-num font-bold text-emerald-400">-- °C / --%</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Moisture Removed (m<sub>w</sub>):</span>
+            <span id="sb-mw-lhr" class="font-mono-num font-semibold text-cyan-300">-- L/hr</span>
+          </div>
+          <div class="flex justify-between border-t border-slate-700 pt-1">
+            <span class="text-slate-400">Aux Sensible Trim Coil:</span>
+            <span id="sb-sens-trim" class="font-mono-num font-bold text-amber-300">-- kW</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Right Panel: SVG Process Flow Diagram -->
+      <main class="flex-1 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden min-w-0">
+        <div class="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-600">
+            <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-sky-600 inline-block"></span>Process Air</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 border-t-2 border-dashed border-violet-500 inline-block"></span>Bypass Air</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-teal-700 inline-block"></span>Strong / Cool KCOOH</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-orange-600 inline-block"></span>Weak / Warm KCOOH</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 border-t-2 border-dashed border-emerald-600 inline-block"></span>VCRS Refrigerant</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="hidden sm:inline text-[10px] text-slate-400">Scroll horizontally on small screens</span>
+            <button id="btn-open-formulae" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+              <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+              Formulae &amp; Sizing Logic
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable SVG Diagram Container -->
+        <div class="flex-1 overflow-x-auto light-scroll bg-grid-paper p-2 flex items-center justify-center">
+          <svg id="process-svg" viewBox="0 0 1120 640" class="w-full min-w-[920px] h-auto select-none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr-air" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7" />
+              </marker>
+              <marker id="arr-byp" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6" />
+              </marker>
+              <marker id="arr-strong" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e" />
+              </marker>
+              <marker id="arr-weak" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#ea580c" />
+              </marker>
+              <marker id="arr-ref" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+              </marker>
+            </defs>
+
+            <!-- PROCESS AIR LOOP OUTER FRAME -->
+            <rect x="20" y="18" width="1080" height="260" rx="14" fill="rgba(240, 249, 255, 0.35)" stroke="#bae6fd" stroke-width="1.5" stroke-dasharray="6,4" />
+            <text x="34" y="38" font-size="11" font-weight="800" fill="#0284c7" letter-spacing="0.06em">PROCESS AIR LOOP (DEC → SPLIT → DEHUMIDIFIER / BYPASS → MIXING BOX → TARGET ROOM)</text>
+
+            <!-- VCRS HEAT PUMP LOOP OUTER FRAME -->
+            <rect x="20" y="518" width="1080" height="108" rx="14" fill="rgba(236, 253, 245, 0.45)" stroke="#a7f3d0" stroke-width="1.5" stroke-dasharray="6,4" />
+            <text x="34" y="538" font-size="11" font-weight="800" fill="#059669" letter-spacing="0.06em">VCRS HEAT PUMP LOOP (UNIFIED REFRIGERANT CIRCUIT)</text>
+
+            <!-- AIR LOOP PIPING -->
+            <line x1="145" y1="158" x2="188" y2="158" stroke="#0284c7" stroke-width="3" marker-end="url(#arr-air)" />
+            <line x1="335" y1="158" x2="395" y2="158" stroke="#0284c7" stroke-width="3" />
+            <circle cx="395" cy="158" r="6" fill="#0284c7" />
+            <text x="395" y="146" text-anchor="middle" font-size="9" font-weight="700" fill="#0369a1">SPLIT</text>
+            <path d="M 395 158 L 395 78 L 690 78 L 690 134" fill="none" stroke="#8b5cf6" stroke-width="2.5" stroke-dasharray="7,4" marker-end="url(#arr-byp)" />
+            <path d="M 395 158 L 395 198 L 455 198" fill="none" stroke="#0284c7" stroke-width="2.5" marker-end="url(#arr-air)" />
+            <path d="M 615 198 L 690 198 L 690 182" fill="none" stroke="#0284c7" stroke-width="2.5" marker-end="url(#arr-air)" />
+            <line x1="734" y1="158" x2="758" y2="158" stroke="#0284c7" stroke-width="3" marker-end="url(#arr-air)" />
+            <line x1="846" y1="158" x2="868" y2="158" stroke="#0284c7" stroke-width="3" marker-end="url(#arr-air)" />
+            <line x1="986" y1="158" x2="1004" y2="158" stroke="#0284c7" stroke-width="3" marker-end="url(#arr-air)" />
+
+            <!-- DESICCANT PIPING -->
+            <path d="M 205 370 L 205 298 L 485 298 L 485 258" fill="none" stroke="#0f766e" stroke-width="2.5" marker-end="url(#arr-strong)" />
+            <path d="M 555 258 L 555 348 L 580 348" fill="none" stroke="#ea580c" stroke-width="2.5" marker-end="url(#arr-weak)" />
+            <line x1="598" y1="366" x2="598" y2="395" stroke="#ea580c" stroke-width="2.5" />
+            <path d="M 598 395 L 628 395" fill="none" stroke="#ea580c" stroke-width="2.5" marker-end="url(#arr-weak)" />
+            <path d="M 555 348 L 405 348 L 405 400" fill="none" stroke="#ea580c" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr-weak)" />
+            <path d="M 745 366 L 745 335 L 792 335" fill="none" stroke="#ea580c" stroke-width="2.5" marker-end="url(#arr-weak)" />
+            <path d="M 922 335 L 958 335 L 958 394" fill="none" stroke="#ea580c" stroke-width="2.5" marker-end="url(#arr-weak)" />
+            <path d="M 958 478 L 958 492 L 725 492 L 725 450" fill="none" stroke="#0f766e" stroke-width="2.5" marker-end="url(#arr-strong)" />
+            <path d="M 628 422 L 430 422" fill="none" stroke="#0f766e" stroke-width="2.5" marker-end="url(#arr-strong)" />
+            <line x1="382" y1="418" x2="296" y2="418" stroke="#0f766e" stroke-width="2.5" marker-end="url(#arr-strong)" />
+
+            <!-- VCRS REFRIGERANT PIPING -->
+            <path d="M 205 466 L 205 572 L 505 572" fill="none" stroke="#059669" stroke-width="2.5" stroke-dasharray="6,4" marker-end="url(#arr-ref)" />
+            <path d="M 665 572 L 855 572 L 855 385" fill="none" stroke="#059669" stroke-width="2.5" stroke-dasharray="6,4" marker-end="url(#arr-ref)" />
+            <path d="M 855 572 L 948 572" fill="none" stroke="#059669" stroke-width="2.5" stroke-dasharray="6,4" marker-end="url(#arr-ref)" />
+            <!-- Evaporator Refrigerant Feed to Air Cool Coil -->
+            <path d="M 160 370 L 160 270 L 802 270 L 802 198" fill="none" stroke="#059669" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr-ref)" />
+            <rect x="646" y="259" width="110" height="20" rx="5" fill="#ecfdf5" stroke="#059669" stroke-width="1.2" />
+            <text x="701" y="272" text-anchor="middle" font-size="7.8" font-weight="800" fill="#047857">To Air Coil (Evap)</text>
+
+            <!-- AIR LOOP NODES -->
+            <g transform="translate(30, 122)">
+              <rect width="115" height="72" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+              <text x="57.5" y="18" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0369a1">FRESH AMBIENT</text>
+              <text id="svg-amb-trh" x="57.5" y="34" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">40.0°C | 40.0%</text>
+              <text id="svg-amb-wh" x="57.5" y="48" text-anchor="middle" font-size="8.8" fill="#475569">w: 18.7 g/kg | h: 88.3</text>
+              <text id="svg-amb-flow" x="57.5" y="62" text-anchor="middle" font-size="8.8" font-weight="600" fill="#0284c7">-- CMH | -- kg/s</text>
+            </g>
+
+            <g id="node-dec" transform="translate(190, 108)">
+              <rect width="145" height="100" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="2.5" />
+              <line x1="20" y1="30" x2="20" y2="62" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="3,2" />
+              <line x1="125" y1="30" x2="125" y2="62" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="3,2" />
+              <text x="72.5" y="19" text-anchor="middle" font-size="10" font-weight="800" fill="#0e7490">DEC (EVAP COOLER)</text>
+              <text id="svg-dec-eps" x="72.5" y="34" text-anchor="middle" font-size="9" font-weight="600" fill="#0891b2">ε_DEC = 0.85</text>
+              <text id="svg-dec-trh" x="72.5" y="50" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">--°C | --%</text>
+              <text id="svg-dec-wh" x="72.5" y="64" text-anchor="middle" font-size="8.8" fill="#475569">w: -- g/kg | h: --</text>
+              <text id="svg-dec-mw" x="72.5" y="79" text-anchor="middle" font-size="8.8" font-weight="700" fill="#0e7490">m_w,dec: -- L/hr</text>
+              <text id="svg-dec-flow" x="72.5" y="92" text-anchor="middle" font-size="8.5" fill="#475569">m_tot: -- kg/s</text>
+              <!-- DEC Recirculation Pump Badge -->
+              <circle cx="72.5" cy="118" r="11" fill="#0891b2" stroke="#ffffff" stroke-width="1.8" />
+              <text x="72.5" y="121" text-anchor="middle" font-size="6.4" font-weight="800" fill="#ffffff">P-DEC</text>
+              <text id="svg-pdec-pwr" x="88" y="121" font-size="7.8" font-weight="700" fill="#0e7490">-- W</text>
+            </g>
+
+            <g transform="translate(465, 52)">
+              <rect width="160" height="52" rx="8" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.8" />
+              <text x="80" y="16" text-anchor="middle" font-size="9.5" font-weight="800" fill="#6d28d9">BYPASS AIR (m_bypass)</text>
+              <text id="svg-byp-split" x="80" y="30" text-anchor="middle" font-size="9.5" font-weight="700" fill="#4c1d95">--% | -- CMH | -- kg/s</text>
+              <text id="svg-byp-state" x="80" y="43" text-anchor="middle" font-size="8.5" fill="#5b21b6">--°C | --% | w: -- g/kg</text>
+            </g>
+
+            <g transform="translate(457, 138)">
+              <rect width="158" height="120" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5" />
+              <text x="79" y="18" text-anchor="middle" font-size="10" font-weight="800" fill="#1d4ed8">DEHUMIDIFIER</text>
+              <text x="79" y="31" text-anchor="middle" font-size="8.5" font-weight="600" fill="#3b82f6">Packed Bed (KCOOH)</text>
+              <text id="svg-deh-split" x="79" y="45" text-anchor="middle" font-size="9" font-weight="700" fill="#1e3a8a">m_dehum: --% | -- CMH</text>
+              <text id="svg-deh-eps" x="79" y="58" text-anchor="middle" font-size="8.6" fill="#334155">ε_m=0.65 | ε_h=0.50</text>
+              <line x1="16" y1="65" x2="142" y2="65" stroke="#bfdbfe" stroke-width="1" />
+              <text id="svg-deh-trh" x="79" y="79" text-anchor="middle" font-size="9.8" font-weight="700" fill="#0f172a">Out: --°C | --%</text>
+              <text id="svg-deh-wh" x="79" y="92" text-anchor="middle" font-size="8.6" fill="#475569">w: -- g/kg | h: --</text>
+              <text id="svg-deh-mw" x="79" y="108" text-anchor="middle" font-size="9" font-weight="800" fill="#1d4ed8">m_w,abs: -- L/hr</text>
+            </g>
+
+            <g transform="translate(646, 134)">
+              <rect width="88" height="58" rx="8" fill="#faf5ff" stroke="#9333ea" stroke-width="2" />
+              <text x="44" y="16" text-anchor="middle" font-size="8.6" font-weight="800" fill="#7e22ce">MIXING BOX</text>
+              <text x="44" y="29" text-anchor="middle" font-size="7.4" font-weight="600" fill="#6b21a8">Bypass + Dehum</text>
+              <text id="svg-mixbox-trh" x="44" y="45" text-anchor="middle" font-size="8.4" font-weight="800" fill="#0f172a">--°C | --%</text>
+            </g>
+
+            <!-- Air Cool Coil (Sensible Trim from VCRS Evaporator) -->
+            <g transform="translate(760, 114)">
+              <rect width="86" height="88" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5" />
+              <text x="43" y="15" text-anchor="middle" font-size="8" font-weight="800" fill="#1d4ed8">AIR COOL</text>
+              <text x="43" y="25" text-anchor="middle" font-size="8" font-weight="800" fill="#1d4ed8">COIL</text>
+              <!-- Coil Symbol -->
+              <line x1="18" y1="41" x2="68" y2="41" stroke="#3b82f6" stroke-width="1.4" />
+              <line x1="28" y1="33" x2="28" y2="49" stroke="#3b82f6" stroke-width="1.4" />
+              <line x1="43" y1="33" x2="43" y2="49" stroke="#3b82f6" stroke-width="1.4" />
+              <line x1="58" y1="33" x2="58" y2="49" stroke="#3b82f6" stroke-width="1.4" />
+              <text id="svg-aircoil-kw" x="43" y="63" text-anchor="middle" font-size="8.6" font-weight="800" fill="#0f172a">-- kW_th</text>
+              <text id="svg-aircoil-trh" x="43" y="77" text-anchor="middle" font-size="7.6" font-weight="700" fill="#1d4ed8">--°C | --%</text>
+            </g>
+
+            <g transform="translate(870, 122)">
+              <rect width="116" height="72" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+              <text x="58" y="18" text-anchor="middle" font-size="8.8" font-weight="800" fill="#0369a1">SUPPLY TO ROOM</text>
+              <text id="svg-mix-trh" x="58" y="34" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0f172a">26.0°C | 60.0%</text>
+              <text id="svg-mix-wh" x="58" y="48" text-anchor="middle" font-size="8.2" fill="#475569">w: -- g/kg | h: --</text>
+              <text id="svg-mix-flow" x="58" y="62" text-anchor="middle" font-size="8.2" font-weight="600" fill="#0284c7">-- CMH | -- kg/s</text>
+            </g>
+
+            <g transform="translate(1006, 122)">
+              <rect width="84" height="72" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="2.5" />
+              <text x="42" y="23" text-anchor="middle" font-size="10.5" font-weight="800" fill="#15803d">ROOM</text>
+              <text id="svg-room-tr" x="42" y="39" text-anchor="middle" font-size="9" font-weight="800" fill="#166534">1.50 TR</text>
+              <text id="svg-room-cool" x="42" y="54" text-anchor="middle" font-size="8.2" font-weight="700" fill="#15803d">5.28 kW_th</text>
+            </g>
+
+            <!-- DESICCANT & REGEN NODES -->
+            <g transform="translate(268, 282)">
+              <rect width="178" height="30" rx="6" fill="#ffffff" stroke="#0f766e" stroke-width="1.5" />
+              <text x="89" y="12" text-anchor="middle" font-size="8" font-weight="800" fill="#0f766e">ABS IN (STRONG)</text>
+              <text id="svg-abs-in" x="89" y="24" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0f172a">18.0°C | 65.0% | -- LPM</text>
+            </g>
+
+            <g transform="translate(465, 312)">
+              <rect width="150" height="28" rx="6" fill="#ffffff" stroke="#ea580c" stroke-width="1.5" />
+              <text x="75" y="11" text-anchor="middle" font-size="8" font-weight="800" fill="#c2410c">ABS OUT (WEAK)</text>
+              <text id="svg-abs-out" x="75" y="23" text-anchor="middle" font-size="8.2" font-weight="700" fill="#0f172a">--°C | --% | -- LPM</text>
+            </g>
+
+            <g transform="translate(580, 336)">
+              <circle cx="16" cy="16" r="14" fill="#0f766e" stroke="#ffffff" stroke-width="2" />
+              <text x="16" y="20" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffffff">P-1</text>
+              <text id="svg-p1-pwr" x="34" y="18" font-size="7.8" font-weight="700" fill="#0f766e">-- W</text>
+            </g>
+
+            <g transform="translate(115, 370)">
+              <rect width="180" height="96" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2.5" />
+              <text x="90" y="20" text-anchor="middle" font-size="10" font-weight="800" fill="#047857">VCRS EVAPORATOR</text>
+              <text x="90" y="34" text-anchor="middle" font-size="8.6" font-weight="600" fill="#059669">Desiccant + Sensible Trim</text>
+              <text id="svg-evap-kw" x="90" y="54" text-anchor="middle" font-size="11" font-weight="800" fill="#0f172a">Total: -- kW_th</text>
+              <text id="svg-evap-t" x="90" y="72" text-anchor="middle" font-size="9" font-weight="700" fill="#047857">T_evap: -- °C</text>
+            </g>
+
+            <g transform="translate(382, 400)">
+              <rect width="48" height="36" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8" />
+              <text x="24" y="16" text-anchor="middle" font-size="8" font-weight="800" fill="#0f766e">MIX</text>
+              <text x="24" y="28" text-anchor="middle" font-size="8" font-weight="800" fill="#0f766e">TEE</text>
+            </g>
+            <text id="svg-mix-sol-t" x="406" y="450" text-anchor="middle" font-size="8.2" font-weight="700" fill="#0f766e">Mixed: -- °C</text>
+
+            <g transform="translate(630, 366)">
+              <rect width="128" height="84" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2.2" />
+              <text x="64" y="20" text-anchor="middle" font-size="10.5" font-weight="800" fill="#b45309">SSHE</text>
+              <text id="svg-sshe-eps" x="64" y="34" text-anchor="middle" font-size="8.8" font-weight="600" fill="#d97706">ε_SSHE = 0.80</text>
+              <text id="svg-sshe-kw" x="64" y="53" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0f172a">-- kW_th</text>
+              <text x="64" y="68" text-anchor="middle" font-size="8" fill="#92400e">Heat Recovered</text>
+            </g>
+
+            <g transform="translate(794, 300)">
+              <rect width="128" height="84" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="2.2" />
+              <text x="64" y="18" text-anchor="middle" font-size="9.5" font-weight="800" fill="#c2410c">VCRS CONDENSER</text>
+              <text id="svg-cond-mode" x="64" y="32" text-anchor="middle" font-size="8" font-weight="600" fill="#ea580c">Regen Heater (0 kW_e)</text>
+              <text id="svg-cond-kw" x="64" y="50" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0f172a">-- kW_th</text>
+              <text id="svg-cond-t" x="64" y="66" text-anchor="middle" font-size="8.8" font-weight="700" fill="#c2410c">T_cond: -- °C</text>
+            </g>
+
+            <g transform="translate(894, 396)">
+              <rect width="128" height="82" rx="10" fill="#ffedd5" stroke="#ea580c" stroke-width="2.2" />
+              <text x="64" y="18" text-anchor="middle" font-size="9.5" font-weight="800" fill="#c2410c">REGENERATOR</text>
+              <text id="svg-reg-eps" x="64" y="32" text-anchor="middle" font-size="8.5" font-weight="600" fill="#ea580c">ε_m,reg = 0.65</text>
+              <text id="svg-reg-des" x="64" y="48" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0f172a">Desorp: -- kW</text>
+              <text id="svg-reg-air" x="64" y="64" text-anchor="middle" font-size="8.2" fill="#9a3412">Air: -- CMH</text>
+            </g>
+            <!-- Regenerator Air Inlet Arrow -->
+            <line x1="846" y1="437" x2="892" y2="437" stroke="#0284c7" stroke-width="2" marker-end="url(#arr-air)" />
+            <text x="842" y="434" text-anchor="end" font-size="8" font-weight="700" fill="#0369a1">AIR IN</text>
+            <text id="svg-reg-air-in" x="842" y="445" text-anchor="end" font-size="7.5" fill="#475569">-- CMH</text>
+            <line x1="1022" y1="437" x2="1068" y2="437" stroke="#ea580c" stroke-width="2" marker-end="url(#arr-weak)" />
+            <text x="1068" y="427" text-anchor="end" font-size="8" font-weight="700" fill="#9a3412">EXHAUST</text>
+
+            <g transform="translate(762, 478)">
+              <circle cx="14" cy="14" r="12" fill="#ea580c" stroke="#ffffff" stroke-width="1.5" />
+              <text x="14" y="17.5" text-anchor="middle" font-size="8" font-weight="800" fill="#ffffff">P-2</text>
+              <text id="svg-p2-pwr" x="14" y="36" text-anchor="middle" font-size="7.8" font-weight="700" fill="#c2410c">-- W</text>
+            </g>
+
+            <!-- VCRS BOTTOM LOOP NODES -->
+            <g transform="translate(115, 540)">
+              <rect width="340" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+              <text x="12" y="15" font-size="8.5" font-weight="800" fill="#0f172a">ELECTRICAL POWER BREAKDOWN (÷ 0.60)</text>
+              <text id="svg-pwr-dec" x="12" y="30" font-size="8.4" font-weight="700" fill="#0e7490">DEC: -- W (-- kW_e) | Fan: -- W | P-DEC: -- W</text>
+              <text id="svg-pwr-deh" x="12" y="44" font-size="8.4" font-weight="700" fill="#1d4ed8">Dehum+VCRS: -- kW_e (C + F2 + P1+P2)</text>
+              <text id="svg-pwr-h" x="12" y="59" font-size="8.3" fill="#334155">Ext. Elec. Heater: -- kW_e</text>
+              <text id="svg-pwr-tot" x="328" y="59" text-anchor="end" font-size="9" font-weight="800" fill="#0f172a">TOT: -- kW_e</text>
+            </g>
+
+            <g transform="translate(507, 544)">
+              <rect width="158" height="58" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="2.5" />
+              <text x="79" y="18" text-anchor="middle" font-size="9.5" font-weight="800" fill="#6ee7b7">COMPRESSOR</text>
+              <text id="svg-comp-kw" x="79" y="35" text-anchor="middle" font-size="11.5" font-weight="800" fill="#ffffff">-- kW_e</text>
+              <text id="svg-comp-cop" x="79" y="49" text-anchor="middle" font-size="8.5" font-weight="700" fill="#34d399">COP: 3.00</text>
+            </g>
+
+            <g transform="translate(950, 546)">
+              <rect width="132" height="54" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+              <text x="66" y="17" text-anchor="middle" font-size="9" font-weight="800" fill="#047857">AUX TRIM COND.</text>
+              <text id="svg-trim-kw" x="66" y="33" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0f172a">-- kW_th</text>
+              <text x="66" y="46" text-anchor="middle" font-size="7.8" fill="#059669">Excess Heat Dump</text>
+            </g>
+          </svg>
+        </div>
+      </main>
+    </div>
+
+    <!-- Bottom Summary Bar -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-xs font-extrabold tracking-wider text-slate-800 uppercase">All System Loads &amp; Energy Balance Summary</h2>
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+            Target-Driven Sizing Mode
+          </span>
+          <span id="badge-mode" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            Mode: VCRS Condenser → Regenerator
+          </span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="text-[9.5px] font-bold text-slate-500 uppercase">Target Cooling</div>
+          <div id="sum-cool" class="text-sm font-extrabold text-sky-700 font-mono-num mt-0.5">-- kW_th</div>
+          <div id="sum-cool-sub" class="text-[10px] text-slate-500 mt-0.5">1.50 TR</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="text-[9.5px] font-bold text-slate-500 uppercase">Evaporator Load</div>
+          <div id="sum-evap" class="text-sm font-extrabold text-blue-700 font-mono-num mt-0.5">-- kW_th</div>
+          <div id="sum-evap-sub" class="text-[10px] text-slate-500 mt-0.5">Des: -- | Trim: --</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="text-[9.5px] font-bold text-slate-500 uppercase">SSHE Recovery Duty</div>
+          <div id="sum-sshe" class="text-sm font-extrabold text-amber-600 font-mono-num mt-0.5">-- kW_th</div>
+          <div id="sum-sshe-sub" class="text-[10px] text-slate-500 mt-0.5">ε_SSHE = 0.80</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="text-[9.5px] font-bold text-slate-500 uppercase">Regenerator Load</div>
+          <div id="sum-regen" class="text-sm font-extrabold text-orange-600 font-mono-num mt-0.5">-- kW_th</div>
+          <div id="sum-regen-sub" class="text-[10px] text-slate-500 mt-0.5">H: -- | Des: -- kW</div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="text-[9.5px] font-bold text-slate-500 uppercase">Condenser / Trim Dump</div>
+          <div id="sum-cond" class="text-sm font-extrabold text-teal-700 font-mono-num mt-0.5">-- kW_th</div>
+          <div id="sum-cond-sub" class="text-[10px] text-slate-500 mt-0.5">Trim: -- kW</div>
+        </div>
+        <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-2.5">
+          <div class="text-[9.5px] font-bold text-rose-600 uppercase">Ext. Elec. Heater</div>
+          <div id="sum-heater" class="text-sm font-extrabold text-rose-600 font-mono-num mt-0.5">-- kW_e</div>
+          <div id="sum-heater-sub" class="text-[10px] text-rose-500 mt-0.5">Supplied by Condenser</div>
+        </div>
+        <div class="bg-[#0f172a] text-white rounded-xl p-2.5">
+          <div class="text-[9.5px] font-bold text-slate-400 uppercase">Total Elec. &amp; COP</div>
+          <div id="sum-elec" class="text-sm font-extrabold text-amber-400 font-mono-num mt-0.5">-- kW_e</div>
+          <div id="sum-cop-sub" class="text-[10px] text-emerald-400 mt-0.5 font-mono-num">VCRS: -- | Sys: --</div>
+        </div>
+      </div>
+
+      <!-- Separate DEC vs Dehumidifier Power Breakdown -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="bg-cyan-50/70 border border-cyan-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold text-cyan-800 uppercase tracking-wider">DEC Total Power (Fan 1 + P-DEC @ 5m head)</div>
+            <div id="sum-dec-pwr-sub" class="text-[10.5px] text-cyan-700 font-mono-num mt-0.5">Fan 1: -- W | P-DEC: -- W</div>
+          </div>
+          <div id="sum-dec-pwr" class="text-base font-extrabold text-cyan-900 font-mono-num">-- kW<sub>e</sub></div>
+        </div>
+        <div class="bg-blue-50/70 border border-blue-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold text-blue-800 uppercase tracking-wider">Dehumidifier + VCRS Loop Power</div>
+            <div id="sum-deh-pwr-sub" class="text-[10.5px] text-blue-700 font-mono-num mt-0.5">Comp: -- | Fan 2: -- | P1+P2: -- | H: --</div>
+          </div>
+          <div id="sum-deh-pwr" class="text-base font-extrabold text-blue-900 font-mono-num">-- kW<sub>e</sub></div>
+        </div>
+      </div>
+
+      <!-- State-Point Table -->
+      <div class="overflow-x-auto light-scroll pt-1">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-100 text-slate-600 border-y border-slate-200 text-[10.5px] uppercase tracking-wider">
+              <th class="py-2 px-3 font-bold">Air State Point</th>
+              <th class="py-2 px-3 font-bold text-right">T (°C)</th>
+              <th class="py-2 px-3 font-bold text-right">RH (%)</th>
+              <th class="py-2 px-3 font-bold text-right">w (g/kg)</th>
+              <th class="py-2 px-3 font-bold text-right">h (kJ/kg)</th>
+              <th class="py-2 px-3 font-bold text-right">Flow (CMH)</th>
+            </tr>
+          </thead>
+          <tbody id="state-table-body" class="divide-y divide-slate-100 font-mono-num text-[11.5px]"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Formulae & Sizing Logic Modal -->
+  <div id="modal-formulae" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-6">
+    <div class="bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+      <div class="bg-[#0f172a] text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Target-Driven Sizing Formulae &amp; Methodology</h2>
+          <p class="text-xs text-slate-300">DEC → Split (Dehumidifier + Bypass) → Mixing Box → Target Room (T, RH, TR)</p>
+        </div>
+        <button id="btn-close-formulae" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center font-bold transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto light-scroll space-y-4 text-sm">
+        <section class="space-y-1">
+          <h3 class="font-bold text-slate-900">1. Target Room State &amp; Required Total Airflow</h3>
+          <pre class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono-num text-slate-800 overflow-x-auto leading-relaxed">Q_target = TR_target · 3.51685   [kW]
+w_target = 0.622 · p_w(T_target, RH_target) / (101.325 - p_w)
+h_target = 1.006 · T_target + w_target · (2501 + 1.86 · T_target)
+m_tot = Q_target / (h_amb - h_target)   [kg/s]   |   V_tot = (m_tot / ρ_air) · 3600   [CMH]</pre>
+        </section>
+        <section class="space-y-1">
+          <h3 class="font-bold text-slate-900">2. Auto-Solved Dehumidifier Split Fraction (f<sub>dehum</sub>)</h3>
+          <pre class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono-num text-slate-800 overflow-x-auto leading-relaxed">w_dehum,out = w_DEC - ε_m · (w_DEC - w_eq,sol)
+From mixing mass balance: w_target = f_dehum · w_dehum,out + (1 - f_dehum) · w_DEC
+f_dehum = (w_DEC - w_target) / (w_DEC - w_dehum,out)   [clamped 0% – 100%]
+m_dehum = f_dehum · m_tot   |   m_bypass = m_tot - m_dehum</pre>
+        </section>
+        <section class="space-y-1">
+          <h3 class="font-bold text-slate-900">3. Dehumidifier, Mixing Box &amp; Aux Sensible Trim</h3>
+          <pre class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono-num text-slate-800 overflow-x-auto leading-relaxed">h_dehum,out = h_DEC - ε_h · (h_DEC - h_eq,sol)
+T_dehum,out = (h_dehum,out - 2501 · w_dehum,out) / (1.006 + 1.86 · w_dehum,out)
+h_mix = f_dehum · h_dehum,out + (1 - f_dehum) · h_DEC
+Q_trim,air = max(0, m_tot · (h_mix - h_target))   [kW added to VCRS evaporator if T_mix &gt; T_target]</pre>
+        </section>
+        <section class="space-y-1">
+          <h3 class="font-bold text-slate-900">4. Desiccant Loop, Power (η = 0.60) &amp; System COP</h3>
+          <pre class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono-num text-slate-800 overflow-x-auto leading-relaxed">m_s,out = m_s,in + m_w   |   m_weak,regen = f_slip · m_s,out   |   m_strong = m_weak,regen - m_w
+Q_evap = Q_evap,des + Q_trim,air   |   W_comp = Q_evap / COP_VCRS
+W_fan = (V · ΔP) / 0.60   |   W_pump = (m · g · H) / 0.60   (P-DEC head = 5 m)
+W_DEC = W_fan1 + W_p_dec   |   W_Dehum = W_comp + W_fan2 + W_p1 + W_p2 + W_heater
+COP_sys = Q_target / W_total</pre>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Target-Driven Thermodynamic Calculation Engine -->
+  <script>
+    (function () {
+      const P_ATM = 101.325;
+      const FIXED_CONC = 65.0;
+      const FIXED_T_S_IN = 18.0;
+      const FIXED_C_P_S = 2.45;
+      const FIXED_W_EQ_SOL = 0.00479;
+      const KW_PER_TR = 3.51685;
+
+      const DEFAULTS = {
+        targetTR: 1.5,
+        targetT: 26.0,
+        targetRH: 60.0,
+        tamb: 40.0,
+        rhamb: 40.0,
+        rhoAir: 1.094,
+        epsDec: 0.85,
+        lg: 2.0,
+        rhoS: 1200,
+        epsmAbs: 0.65,
+        epshAbs: 0.50,
+        slip: 50.0,
+        tregen: 65.0,
+        weq65: 0.0468,
+        epsmReg: 0.65,
+        epsSshe: 0.80,
+        copVcrs: 3.00,
+        condRegen: true
+      };
+
+      const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+      const $ = (id) => document.getElementById(id);
+      const setText = (id, val) => { const el = $(id); if (el) el.textContent = val; };
+
+      function pSat(T) {
+        return 0.61078 * Math.exp((17.27 * T) / (T + 237.3));
+      }
+      function wFromPw(pw) {
+        return (0.622 * pw) / (P_ATM - pw);
+      }
+      function pwFromW(w) {
+        return (P_ATM * w) / (0.622 + w);
+      }
+      function enthalpy(T, w) {
+        return 1.006 * T + w * (2501 + 1.86 * T);
+      }
+      function tFromHW(h, w) {
+        return (h - 2501 * w) / (1.006 + 1.86 * w);
+      }
+      function stullWetBulb(T, RH) {
+        return (
+          T * Math.atan(0.151977 * Math.sqrt(RH + 8.313659)) +
+          Math.atan(T + RH) -
+          Math.atan(RH - 1.676331) +
+          0.00391838 * Math.pow(RH, 1.5) * Math.atan(0.023101 * RH) -
+          4.686035
+        );
+      }
+
+      function getInputs() {
+        return {
+          target_TR: Math.max(0.1, parseFloat($('inp-target-tr').value) || DEFAULTS.targetTR),
+          target_T: clamp(parseFloat($('inp-target-t').value) || DEFAULTS.targetT, 14, 38),
+          target_RH: clamp(parseFloat($('inp-target-rh').value) || DEFAULTS.targetRH, 15, 90),
+          T_amb: clamp(parseFloat($('inp-tamb').value) || DEFAULTS.tamb, 10, 60),
+          RH_amb: clamp(parseFloat($('inp-rhamb').value) || DEFAULTS.rhamb, 5, 98),
+          rho_air: clamp(parseFloat($('inp-rho-air').value) || DEFAULTS.rhoAir, 0.7, 1.5),
+          eps_DEC: clamp(parseFloat($('inp-eps-dec').value) || DEFAULTS.epsDec, 0.05, 0.99),
+          C_in: FIXED_CONC,
+          T_s_in: FIXED_T_S_IN,
+          L_G: clamp(parseFloat($('inp-lg').value) || DEFAULTS.lg, 0.2, 10),
+          rho_s: clamp(parseFloat($('inp-rho-s').value) || DEFAULTS.rhoS, 800, 1800),
+          c_p_s: FIXED_C_P_S,
+          w_eq_sol: FIXED_W_EQ_SOL,
+          eps_m: clamp(parseFloat($('inp-epsm-abs').value) || DEFAULTS.epsmAbs, 0.05, 0.99),
+          eps_h: clamp(parseFloat($('inp-epsh-abs').value) || DEFAULTS.epshAbs, 0.05, 0.99),
+          f_slip_pct: clamp(parseFloat($('inp-slip').value) || DEFAULTS.slip, 5, 100),
+          T_regen_in: clamp(parseFloat($('inp-tregen').value) || DEFAULTS.tregen, 40, 95),
+          w_eq_65: clamp(parseFloat($('inp-weq-65').value) || DEFAULTS.weq65, 0.005, 0.20),
+          eps_m_reg: clamp(parseFloat($('inp-epsm-reg').value) || DEFAULTS.epsmReg, 0.05, 0.99),
+          eps_SSHE: clamp(parseFloat($('inp-eps-sshe').value) || DEFAULTS.epsSshe, 0, 0.99),
+          COP_VCRS: clamp(parseFloat($('inp-cop-vcrs').value) || DEFAULTS.copVcrs, 0.5, 8.0),
+          condRegen: $('chk-cond-regen').checked
+        };
+      }
+
+      function calculate() {
+        const inp = getInputs();
+
+        // STEP 1: Ambient Inlet Air
+        const psat_amb = pSat(inp.T_amb);
+        const pw_amb = (inp.RH_amb / 100) * psat_amb;
+        const w_amb = wFromPw(pw_amb);
+        const h_amb = enthalpy(inp.T_amb, w_amb);
+
+        // TARGET ROOM STATE
+        const psat_tgt = pSat(inp.target_T);
+        const pw_tgt = (inp.target_RH / 100) * psat_tgt;
+        const w_tgt = wFromPw(pw_tgt);
+        const h_tgt = enthalpy(inp.target_T, w_tgt);
+        const Q_target = inp.target_TR * KW_PER_TR;
+
+        setText('lbl-target-wh', `${(w_tgt * 1000).toFixed(1)} g/kg | ${h_tgt.toFixed(1)}`);
+
+        // Required total airflow (CMH) from target cooling & enthalpy drop
+        const dh_total = Math.max(0.5, h_amb - h_tgt);
+        const m_tot = Q_target / dh_total;
+        const V_tot = (m_tot / inp.rho_air) * 3600;
+
+        // STEP 2: DEC (Adiabatic on total airflow)
+        const T_wb_amb = stullWetBulb(inp.T_amb, inp.RH_amb);
+        const T_DEC = inp.T_amb - inp.eps_DEC * (inp.T_amb - T_wb_amb);
+        const h_DEC = h_amb;
+        const w_DEC_raw = (h_DEC - 1.006 * T_DEC) / (2501 + 1.86 * T_DEC);
+        const w_sat_DEC = wFromPw(Math.min(pSat(T_DEC), P_ATM * 0.95));
+        const w_DEC = clamp(w_DEC_raw, w_amb, w_sat_DEC);
+        const RH_DEC = clamp((pwFromW(w_DEC) / pSat(T_DEC)) * 100, 0, 100);
+        const m_w_DEC = Math.max(0, m_tot * (w_DEC - w_amb));
+
+        setText('lbl-twb', `${T_wb_amb.toFixed(1)} °C`);
+        setText('lbl-dec-out', `${T_DEC.toFixed(1)}°C / ${RH_DEC.toFixed(0)}%`);
+
+        // STEP 3: Auto-solve dehumidifier outlet & required split fraction (f_dehum)
+        const h_eq_sol = enthalpy(inp.T_s_in, inp.w_eq_sol);
+        const w_dehum_out = Math.max(0.0001, w_DEC - inp.eps_m * (w_DEC - inp.w_eq_sol));
+        const h_dehum_out = h_DEC - inp.eps_h * (h_DEC - h_eq_sol);
+        const T_dehum_out = tFromHW(h_dehum_out, w_dehum_out);
+        const RH_dehum_out = clamp((pwFromW(w_dehum_out) / pSat(T_dehum_out)) * 100, 0, 100);
+
+        const dw_denom = w_DEC - w_dehum_out;
+        const f_dehum_raw = dw_denom > 1e-7 ? (w_DEC - w_tgt) / dw_denom : 0;
+        const f_dehum = clamp(f_dehum_raw, 0, 1);
+        const f_bypass = 1 - f_dehum;
+        const f_dehum_pct = f_dehum * 100;
+        const byp_pct = f_bypass * 100;
+
+        // Feasibility badge
+        const statusEl = $('status-feasibility');
+        if (f_dehum_raw > 1.0) {
+          statusEl.textContent = '⚠ Lower ε_m/w_eq or higher TR needed';
+          statusEl.className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+        } else if (h_amb <= h_tgt) {
+          statusEl.textContent = '⚠ Ambient enthalpy ≤ Target';
+          statusEl.className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+        } else {
+          statusEl.textContent = 'Target Achievable';
+          statusEl.className = 'text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+        }
+
+        const m_dehum = f_dehum * m_tot;
+        const m_bypass = f_bypass * m_tot;
+        const V_dehum_cmh = f_dehum * V_tot;
+        const V_bypass_cmh = f_bypass * V_tot;
+
+        const m_w = Math.max(0, m_dehum * (w_DEC - w_dehum_out));
+        const Q_abs = m_dehum * Math.max(0, h_DEC - h_dehum_out) + m_w * 100;
+        const m_s_in = inp.L_G * m_dehum;
+        const m_s_out = m_s_in + m_w;
+        const C_out = m_s_out > 1e-9 ? (m_s_in * inp.C_in) / m_s_out : inp.C_in;
+        const T_s_out = m_s_out > 1e-9 ? inp.T_s_in + Q_abs / (m_s_out * inp.c_p_s) : inp.T_s_in;
+        const LPM_strong = (m_s_in * 1000 * 60) / inp.rho_s;
+        const LPM_weak = (m_s_out * 1000 * 60) / inp.rho_s;
+
+        // STEP 4: Mixing Box
+        const w_mix = (m_dehum * w_dehum_out + m_bypass * w_DEC) / m_tot;
+        const h_mix = (m_dehum * h_dehum_out + m_bypass * h_DEC) / m_tot;
+        const T_mix = tFromHW(h_mix, w_mix);
+        const RH_mix = clamp((pwFromW(w_mix) / pSat(T_mix)) * 100, 0, 100);
+
+        // Sensible trim if mixing box air is warmer than target room temp
+        const Q_trim_air = Math.max(0, m_tot * (h_mix - h_tgt));
+
+        // STEP 5: Regenerator, SSHE & Mixing Tee (True Split Logic)
+        const f_slip = inp.f_slip_pct / 100;
+        const m_weak_regen = f_slip * m_s_out;
+        const m_weak_byp = m_s_out - m_weak_regen;
+        const m_strong = Math.max(0, m_weak_regen - m_w);
+
+        const w_regen_out = w_amb + inp.eps_m_reg * (inp.w_eq_65 - w_amb);
+        const m_a_regen = (m_w > 1e-9 && w_regen_out > w_amb) ? m_w / (w_regen_out - w_amb) : 0;
+        const V_a_regen_cmh = (m_a_regen / 1.11) * 3600;
+
+        const Q_desorp = m_w * (2346 + 100);
+        const T_strong_in_SSHE = m_weak_regen > 1e-9
+          ? inp.T_regen_in - Q_desorp / (m_weak_regen * inp.c_p_s)
+          : inp.T_regen_in;
+        const C_min = m_strong * inp.c_p_s;
+        const Q_HX = inp.eps_SSHE * C_min * Math.max(0, T_strong_in_SSHE - T_s_out);
+        const T_strong_out_SSHE = m_strong > 1e-9 ? T_strong_in_SSHE - Q_HX / (m_strong * inp.c_p_s) : T_strong_in_SSHE;
+        const T_weak_out_SSHE = m_weak_regen > 1e-9 ? T_s_out + Q_HX / (m_weak_regen * inp.c_p_s) : T_s_out;
+
+        const m_mix_sol = m_strong + m_weak_byp;
+        const T_s_mix = m_mix_sol > 1e-9
+          ? (m_strong * T_strong_out_SSHE + m_weak_byp * T_s_out) / m_mix_sol
+          : inp.T_s_in;
+
+        // STEP 6: Loads, Power (× 0.60) & System COP
+        const Q_sens = m_tot * 1.006 * (inp.T_amb - inp.target_T);
+        const Q_lat = Q_target - Q_sens;
+
+        const Q_evap_des = m_mix_sol * inp.c_p_s * Math.max(0, T_s_mix - inp.T_s_in);
+        const Q_evap = Q_evap_des + Q_trim_air;
+        const Q_heater = m_weak_regen * inp.c_p_s * Math.max(0, inp.T_regen_in - T_weak_out_SSHE);
+        const Q_regen_total = Q_desorp + Q_heater;
+
+        const T_evap = inp.T_s_in - 6.0;
+        const T_cond = inp.condRegen ? inp.T_regen_in + 5.0 : inp.T_amb + 8.0;
+
+        const W_comp = Q_evap / inp.COP_VCRS;
+        const Q_cond = Q_evap + W_comp;
+        const Q_trim_cond = inp.condRegen ? Math.max(0, Q_cond - Q_regen_total) : Q_cond;
+        const W_heater = inp.condRegen ? 0 : Q_heater;
+
+        const W_fan1 = ((V_tot / 3600) * 250 / 0.60) / 1000;
+        const W_fan2 = ((V_a_regen_cmh / 3600) * 250 / 0.60) / 1000;
+        const W_fans = W_fan1 + W_fan2;
+        const W_p_dec = (m_w_DEC * 9.81 * 5 / 0.60) / 1000;
+        const W_p1 = (m_s_out * 9.81 * 8 / 0.60) / 1000;
+        const W_p2 = (m_weak_regen * 9.81 * 10 / 0.60) / 1000;
+        const W_pumps = W_p1 + W_p2 + W_p_dec;
+
+        const W_dec_total = W_fan1 + W_p_dec;
+        const W_dehum_total = W_comp + W_fan2 + W_p1 + W_p2 + W_heater;
+        const W_total = W_dec_total + W_dehum_total;
+        const COP_sys = W_total > 0 ? Q_target / W_total : 0;
+
+        // UPDATE KPI CARDS
+        setText('kpi-cool-kw', Q_target.toFixed(2));
+        setText('kpi-cool-tr', `${inp.target_TR.toFixed(2)} TR`);
+        setText('kpi-cool-sl', `S:${Q_sens.toFixed(1)} L:${Q_lat.toFixed(1)}`);
+        setText('kpi-airflow-cmh', V_tot.toFixed(0));
+        setText('kpi-split-sub', `Dehum: ${f_dehum_pct.toFixed(1)}% | Byp: ${byp_pct.toFixed(1)}%`);
+        setText('kpi-evap-kw', Q_evap.toFixed(2));
+        setText('kpi-evap-sub', `Des: ${Q_evap_des.toFixed(1)} | Trim: ${Q_trim_air.toFixed(1)} kW`);
+        setText('kpi-regen-kw', Q_regen_total.toFixed(2));
+        setText('kpi-regen-sub', `Heat ${Q_heater.toFixed(1)} + Des ${Q_desorp.toFixed(1)} kW`);
+        setText('kpi-elec-kw', W_total.toFixed(2));
+        setText('kpi-elec-sub', `C:${W_comp.toFixed(1)} F:${W_fans.toFixed(2)} P:${W_pumps.toFixed(2)} H:${W_heater.toFixed(1)}`);
+        setText('kpi-cop-sys', COP_sys.toFixed(2));
+
+        const togLbl = $('lbl-toggle-status');
+        const modeBadge = $('badge-mode');
+        const kpiMode = $('kpi-mode-badge');
+        if (inp.condRegen) {
+          togLbl.textContent = 'ON: Condenser heats regenerator';
+          togLbl.className = 'text-[9.5px] text-emerald-400 font-medium';
+          modeBadge.textContent = 'Mode: VCRS Condenser → Regenerator';
+          modeBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+          kpiMode.textContent = 'Cond → Regen';
+          kpiMode.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 truncate';
+        } else {
+          togLbl.textContent = 'OFF: External 1:1 electric heater';
+          togLbl.className = 'text-[9.5px] text-rose-400 font-medium';
+          modeBadge.textContent = 'Mode: External Electric Heater';
+          modeBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+          kpiMode.textContent = 'Elec. Heater';
+          kpiMode.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 truncate';
+        }
+
+        // UPDATE SIDEBAR SIZING BOX
+        setText('sb-req-cmh', `${V_tot.toFixed(0)} CMH`);
+        setText('sb-req-split', `${f_dehum_pct.toFixed(1)} %`);
+        setText('sb-mix-trh', `${T_mix.toFixed(1)} °C / ${RH_mix.toFixed(1)}%`);
+        setText('sb-mw-lhr', `${(m_w * 3600).toFixed(2)} L/hr`);
+        setText('sb-sens-trim', `${Q_trim_air.toFixed(2)} kW`);
+
+        // UPDATE SVG DIAGRAM
+        setText('svg-amb-trh', `${inp.T_amb.toFixed(1)}°C | ${inp.RH_amb.toFixed(1)}%`);
+        setText('svg-amb-wh', `w: ${(w_amb * 1000).toFixed(1)} g/kg | h: ${h_amb.toFixed(1)}`);
+        setText('svg-amb-flow', `${V_tot.toFixed(0)} CMH | ${m_tot.toFixed(2)} kg/s`);
+
+        setText('svg-dec-eps', `ε_DEC = ${inp.eps_DEC.toFixed(2)}`);
+        setText('svg-dec-trh', `${T_DEC.toFixed(1)}°C | ${RH_DEC.toFixed(1)}%`);
+        setText('svg-dec-wh', `w: ${(w_DEC * 1000).toFixed(1)} g/kg | h: ${h_DEC.toFixed(1)}`);
+        setText('svg-dec-mw', `m_w,dec: ${(m_w_DEC * 3600).toFixed(1)} L/hr`);
+        setText('svg-dec-flow', `m_tot: ${m_tot.toFixed(2)} kg/s`);
+        setText('svg-pdec-pwr', `${(W_p_dec * 1000).toFixed(2)} W`);
+
+        setText('svg-byp-split', `${byp_pct.toFixed(0)}% | ${V_bypass_cmh.toFixed(0)} CMH | ${m_bypass.toFixed(2)} kg/s`);
+        setText('svg-byp-state', `${T_DEC.toFixed(1)}°C | ${RH_DEC.toFixed(1)}% | w: ${(w_DEC * 1000).toFixed(1)} g/kg`);
+
+        setText('svg-deh-split', `m_dehum: ${f_dehum_pct.toFixed(1)}% | ${V_dehum_cmh.toFixed(0)} CMH`);
+        setText('svg-deh-eps', `ε_m=${inp.eps_m.toFixed(2)} | ε_h=${inp.eps_h.toFixed(2)}`);
+        setText('svg-deh-trh', `Out: ${T_dehum_out.toFixed(1)}°C | ${RH_dehum_out.toFixed(1)}%`);
+        setText('svg-deh-wh', `w: ${(w_dehum_out * 1000).toFixed(1)} g/kg | h: ${h_dehum_out.toFixed(1)}`);
+        setText('svg-deh-mw', `m_w,abs: ${(m_w * 3600).toFixed(1)} L/hr`);
+
+        setText('svg-mixbox-trh', `${T_mix.toFixed(1)}°C | ${RH_mix.toFixed(1)}%`);
+        setText('svg-mix-trh', `${inp.target_T.toFixed(1)}°C | ${inp.target_RH.toFixed(1)}%`);
+        setText('svg-mix-wh', `w: ${(w_tgt * 1000).toFixed(1)} g/kg | h: ${h_tgt.toFixed(1)}`);
+        setText('svg-mix-flow', `${V_tot.toFixed(0)} CMH | ${m_tot.toFixed(2)} kg/s`);
+        setText('svg-room-tr', `${inp.target_TR.toFixed(2)} TR`);
+        setText('svg-room-cool', `${Q_target.toFixed(2)} kW_th`);
+
+        setText('svg-abs-in', `${inp.T_s_in.toFixed(1)}°C | ${inp.C_in.toFixed(1)}% | ${LPM_strong.toFixed(1)} LPM`);
+        setText('svg-abs-out', `${T_s_out.toFixed(1)}°C | ${C_out.toFixed(1)}% | ${LPM_weak.toFixed(1)} LPM`);
+        setText('svg-p1-pwr', `${(W_p1 * 1000).toFixed(0)} W`);
+        setText('svg-p2-pwr', `${(W_p2 * 1000).toFixed(0)} W`);
+
+        setText('svg-evap-kw', `Total: ${Q_evap.toFixed(1)} kW_th`);
+        setText('svg-evap-t', `T_evap: ${T_evap.toFixed(1)} °C`);
+        setText('svg-aircoil-kw', `${Q_trim_air.toFixed(2)} kW_th`);
+        setText('svg-aircoil-trh', `${inp.target_T.toFixed(1)}°C | ${inp.target_RH.toFixed(1)}%`);
+        setText('svg-mix-sol-t', `Mixed: ${T_s_mix.toFixed(1)} °C`);
+
+        setText('svg-sshe-eps', `ε_SSHE = ${inp.eps_SSHE.toFixed(2)}`);
+        setText('svg-sshe-kw', `${Q_HX.toFixed(1)} kW_th`);
+
+        setText('svg-cond-mode', inp.condRegen ? 'Regen Heater (0 kW_e)' : `Ext Heater (${W_heater.toFixed(1)} kW_e)`);
+        setText('svg-cond-kw', `${Q_cond.toFixed(1)} kW_th`);
+        setText('svg-cond-t', `T_cond: ${T_cond.toFixed(1)} °C`);
+
+        setText('svg-reg-eps', `ε_m,reg = ${inp.eps_m_reg.toFixed(2)}`);
+        setText('svg-reg-des', `Desorp: ${Q_desorp.toFixed(1)} kW`);
+        setText('svg-reg-air', `Air: ${V_a_regen_cmh.toFixed(0)} CMH`);
+        setText('svg-reg-air-in', `${V_a_regen_cmh.toFixed(0)} CMH`);
+
+        setText('svg-pwr-dec', `DEC: ${(W_dec_total * 1000).toFixed(1)} W (${W_dec_total.toFixed(3)} kW_e) — Fan: ${(W_fan1 * 1000).toFixed(1)} W | P-DEC: ${(W_p_dec * 1000).toFixed(2)} W`);
+        setText('svg-pwr-deh', `Dehum+VCRS: ${W_dehum_total.toFixed(2)} kW_e (C:${W_comp.toFixed(2)} F2:${W_fan2.toFixed(3)} P:${(W_p1 + W_p2).toFixed(3)})`);
+        setText('svg-pwr-h', `Ext. Elec. Heater: ${W_heater.toFixed(2)} kW_e`);
+        setText('svg-pwr-tot', `TOT: ${W_total.toFixed(2)} kW_e`);
+        setText('svg-comp-kw', `${W_comp.toFixed(2)} kW_e`);
+        setText('svg-comp-cop', `COP: ${inp.COP_VCRS.toFixed(2)}`);
+        setText('svg-trim-kw', `${Q_trim_cond.toFixed(1)} kW_th`);
+
+        // UPDATE BOTTOM SUMMARY BAR
+        setText('sum-dec-pwr', `${(W_dec_total * 1000).toFixed(1)} W (${W_dec_total.toFixed(3)} kW_e)`);
+        setText('sum-dec-pwr-sub', `Fan 1: ${(W_fan1 * 1000).toFixed(1)} W | P-DEC (5m): ${(W_p_dec * 1000).toFixed(2)} W`);
+        setText('sum-deh-pwr', `${W_dehum_total.toFixed(2)} kW_e`);
+        setText('sum-deh-pwr-sub', `Comp: ${W_comp.toFixed(2)} | Fan 2: ${W_fan2.toFixed(3)} | P1+P2: ${(W_p1 + W_p2).toFixed(3)} | H: ${W_heater.toFixed(2)} kW_e`);
+        setText('sum-cool', `${Q_target.toFixed(2)} kW_th`);
+        setText('sum-cool-sub', `${inp.target_TR.toFixed(2)} TR`);
+        setText('sum-evap', `${Q_evap.toFixed(2)} kW_th`);
+        setText('sum-evap-sub', `Des: ${Q_evap_des.toFixed(1)} | Trim: ${Q_trim_air.toFixed(1)}`);
+        setText('sum-sshe', `${Q_HX.toFixed(2)} kW_th`);
+        setText('sum-sshe-sub', `ε_SSHE = ${inp.eps_SSHE.toFixed(2)}`);
+        setText('sum-regen', `${Q_regen_total.toFixed(2)} kW_th`);
+        setText('sum-regen-sub', `H: ${Q_heater.toFixed(1)} | Des: ${Q_desorp.toFixed(1)} kW`);
+        setText('sum-cond', `${Q_cond.toFixed(2)} kW_th`);
+        setText('sum-cond-sub', `Trim: ${Q_trim_cond.toFixed(1)} kW`);
+        setText('sum-heater', `${W_heater.toFixed(2)} kW_e`);
+        setText('sum-heater-sub', inp.condRegen ? 'Supplied by Condenser' : '1:1 Electric Heater');
+        setText('sum-elec', `${W_total.toFixed(2)} kW_e`);
+        setText('sum-cop-sub', `VCRS: ${inp.COP_VCRS.toFixed(2)} | Sys: ${COP_sys.toFixed(2)}`);
+
+        // STATE-POINT TABLE
+        const states = [
+          { name: '1. Ambient Inlet', T: inp.T_amb, RH: inp.RH_amb, w: w_amb, h: h_amb, V: V_tot, cls: 'text-slate-800' },
+          { name: '2. DEC Outlet', T: T_DEC, RH: RH_DEC, w: w_DEC, h: h_DEC, V: V_tot, cls: 'text-cyan-800' },
+          { name: '3. Dehumidifier Outlet', T: T_dehum_out, RH: RH_dehum_out, w: w_dehum_out, h: h_dehum_out, V: V_dehum_cmh, cls: 'text-blue-700' },
+          { name: '4. Mixing Box (Pre-Coil)', T: T_mix, RH: RH_mix, w: w_mix, h: h_mix, V: V_tot, cls: 'text-violet-700' },
+          { name: '5. Air Cool Coil Outlet (Supply to Room)', T: inp.target_T, RH: inp.target_RH, w: w_tgt, h: h_tgt, V: V_tot, cls: 'text-emerald-700 font-bold bg-emerald-50/40' }
+        ];
+
+        const stateTableBody = $('state-table-body');
+        if (stateTableBody) {
+          stateTableBody.innerHTML = states.map(s => `
+          <tr class="hover:bg-slate-50 transition ${s.cls}">
+            <td class="py-2 px-3 font-sans font-semibold">${s.name}</td>
+            <td class="py-2 px-3 text-right">${s.T.toFixed(2)}</td>
+            <td class="py-2 px-3 text-right">${s.RH.toFixed(1)}</td>
+            <td class="py-2 px-3 text-right">${(s.w * 1000).toFixed(2)}</td>
+            <td class="py-2 px-3 text-right">${s.h.toFixed(2)}</td>
+            <td class="py-2 px-3 text-right">${s.V.toFixed(0)}</td>
+          </tr>
+        `).join('');
+        }
+      }
+
+      const inputIds = [
+        'inp-target-tr', 'inp-target-t', 'inp-target-rh',
+        'inp-tamb', 'inp-rhamb', 'inp-rho-air', 'inp-eps-dec',
+        'inp-lg', 'inp-rho-s', 'inp-epsm-abs', 'inp-epsh-abs',
+        'inp-slip', 'inp-tregen', 'inp-weq-65', 'inp-epsm-reg', 'inp-eps-sshe', 'inp-cop-vcrs',
+        'chk-cond-regen'
+      ];
+      inputIds.forEach(id => {
+        $(id).addEventListener('input', calculate);
+        $(id).addEventListener('change', calculate);
+      });
+
+      $('btn-reset').addEventListener('click', () => {
+        $('inp-target-tr').value = DEFAULTS.targetTR;
+        $('inp-target-t').value = DEFAULTS.targetT;
+        $('inp-target-rh').value = DEFAULTS.targetRH;
+        $('inp-tamb').value = DEFAULTS.tamb;
+        $('inp-rhamb').value = DEFAULTS.rhamb;
+        $('inp-rho-air').value = DEFAULTS.rhoAir;
+        $('inp-eps-dec').value = DEFAULTS.epsDec;
+        $('inp-lg').value = DEFAULTS.lg;
+        $('inp-rho-s').value = DEFAULTS.rhoS;
+        $('inp-epsm-abs').value = DEFAULTS.epsmAbs;
+        $('inp-epsh-abs').value = DEFAULTS.epshAbs;
+        $('inp-slip').value = DEFAULTS.slip;
+        $('inp-tregen').value = DEFAULTS.tregen;
+        $('inp-weq-65').value = DEFAULTS.weq65;
+        $('inp-epsm-reg').value = DEFAULTS.epsmReg;
+        $('inp-eps-sshe').value = DEFAULTS.epsSshe;
+        $('inp-cop-vcrs').value = DEFAULTS.copVcrs;
+        $('chk-cond-regen').checked = DEFAULTS.condRegen;
+        calculate();
+      });
+
+      const modal = $('modal-formulae');
+      $('btn-open-formulae').addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      $('btn-close-formulae').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+
+      calculate();
+    })();
+  </script>
+</body>
+</html>
